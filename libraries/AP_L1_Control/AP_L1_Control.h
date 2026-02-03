@@ -18,12 +18,14 @@
 #include <AP_Navigation/AP_Navigation.h>
 #include <AP_TECS/AP_TECS.h>
 #include <AP_Common/Location.h>
+#include <AP_Vehicle/AP_FixedWing.h>
 
 class AP_L1_Control : public AP_Navigation {
 public:
-    AP_L1_Control(AP_AHRS &ahrs, const AP_TECS *tecs)
+    AP_L1_Control(AP_AHRS &ahrs, const AP_TECS *tecs, const AP_FixedWing &aparm)
         : _ahrs(ahrs)
         , _tecs(tecs)
+        , _aparm(aparm)
     {
         AP_Param::setup_object_defaults(this, var_info);
     }
@@ -81,7 +83,10 @@ private:
     // pointer to the SpdHgtControl object
     const AP_TECS *_tecs;
 
-    // lateral acceration in m/s required to fly to the
+    // reference to the fixed-wing parameters object
+    const AP_FixedWing &_aparm;
+
+    // lateral acceleration in m/s required to fly to the
     // L1 reference point (+ve to right)
     float _latAccDem;
 
@@ -123,6 +128,15 @@ private:
     bool _data_is_stale = true;
 
     AP_Float _loiter_bank_limit;
+
+    // Adaptive correction of roll-to-lateral-acceleration effectiveness.
+    // Improves turns and circle tracking when the coordinated-turn model is
+    // imperfect.
+    AP_Float _lat_acc_k_tc;
+    float _lat_acc_k = 1.0f;
+    float _lat_acc_k_tc_prev = 0.0f;
+    uint32_t _last_lat_acc_update_us = 0;
+    void _update_lat_acc_gain(const Vector2f &groundspeed);
 
     // remember reached_loiter_target decision
     struct {
